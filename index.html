@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Uhrzeit & Countdown</title>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #f4f7f6 0%, #fdfbf7 50%, #eef3f2 100%);
+            --bg-solid: #f4f7f6;
+            --text-color: #2c3e50;
+            --accent-color: #10b981;
+            --card-bg: rgba(255, 255, 255, 0.78);
+            --card-border: rgba(255, 255, 255, 0.85);
+            --font-scale: 1;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            background-color: var(--bg-solid);
+            color: var(--text-color);
+            min-height: 100vh;
+            transition: background 0.4s ease, color 0.3s ease;
+            font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+        }
+
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Glassmorphism Card Style */
+        .glass-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--card-border);
+            box-shadow: 0 10px 30px -10px rgba(44, 62, 80, 0.08), 0 4px 12px -4px rgba(44, 62, 80, 0.04);
+            transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.3s ease;
+        }
+
+        .glass-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 16px 36px -12px rgba(44, 62, 80, 0.11), 0 6px 16px -6px rgba(44, 62, 80, 0.05);
+        }
+
+        /* Minimalist Layout override */
+        .layout-minimal .glass-card {
+            background: transparent;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            border: none;
+            box-shadow: none;
+            padding-top: 0.75rem;
+            padding-bottom: 0.75rem;
+        }
+
+        .layout-minimal .glass-card:hover {
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* Dynamic Typography Scaling */
+        .scaled-label {
+            font-size: calc(clamp(0.8rem, 1.3vw, 1.05rem) * var(--font-scale));
+        }
+
+        .scaled-time-main {
+            font-size: calc(clamp(2.2rem, 5.5vw, 4.2rem) * var(--font-scale));
+            line-height: 1.1;
+        }
+
+        .scaled-time-sub {
+            font-size: calc(clamp(1.05rem, 2.2vw, 1.65rem) * var(--font-scale));
+        }
+
+        .scaled-countdown-days {
+            font-size: calc(clamp(2rem, 4.8vw, 3.6rem) * var(--font-scale));
+            line-height: 1.1;
+        }
+
+        .scaled-countdown-clock {
+            font-size: calc(clamp(1.3rem, 3vw, 2.2rem) * var(--font-scale));
+        }
+
+        .scaled-workdays {
+            font-size: calc(clamp(2.4rem, 5.5vw, 4.2rem) * var(--font-scale));
+            line-height: 1.1;
+        }
+
+        /* Subtle decorative blobs */
+        .bg-blob {
+            position: fixed;
+            border-radius: 9999px;
+            filter: blur(70px);
+            opacity: 0.45;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Custom Scrollbar for Drawer & Holiday List */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.25);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(100, 116, 139, 0.45);
+        }
+
+        /* Range Slider Styling */
+        input[type="range"] {
+            accent-color: var(--accent-color);
+        }
+
+        /* Toast notification animation */
+        @keyframes slideUpFade {
+            from { opacity: 0; transform: translate(-50%, 16px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+        .toast-show {
+            animation: slideUpFade 0.25s ease-out forwards;
+        }
+
+        /* Lokale Basis-Utility-Klassen (komplett ohne externes Tailwind-CDN) */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+        .relative { position: relative; }
+        .fixed { position: fixed; }
+        .inset-0 { inset: 0; }
+        .top-0 { top: 0; }
+        .right-0 { right: 0; }
+        .top-4 { top: 1rem; }
+        .right-4 { right: 1rem; }
+        .bottom-6 { bottom: 1.5rem; }
+        .left-1\/2 { left: 50%; }
+        .-translate-x-1\/2 { transform: translateX(-50%); }
+        .translate-x-full { transform: translateX(100%); }
+        .z-10 { z-index: 10; }
+        .z-30 { z-index: 30; }
+        .z-40 { z-index: 40; }
+        .z-50 { z-index: 50; }
+        .flex { display: flex; }
+        .inline-flex { display: inline-flex; }
+        .grid { display: grid; }
+        .hidden { display: none !important; }
+        .flex-col { flex-direction: column; }
+        .flex-wrap { flex-wrap: wrap; }
+        .flex-1 { flex: 1 1 0%; }
+        .shrink-0 { flex-shrink: 0; }
+        .items-center { align-items: center; }
+        .justify-center { justify-content: center; }
+        .justify-between { justify-content: space-between; }
+        .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .gap-1 { gap: 0.25rem; }
+        .gap-1\.5 { gap: 0.375rem; }
+        .gap-2 { gap: 0.5rem; }
+        .gap-3 { gap: 0.75rem; }
+        .gap-4 { gap: 1rem; }
+        .gap-5 { gap: 1.25rem; }
+        .space-y-1 > * + * { margin-top: 0.25rem; }
+        .space-y-1\.5 > * + * { margin-top: 0.375rem; }
+        .space-y-2 > * + * { margin-top: 0.5rem; }
+        .space-y-2\.5 > * + * { margin-top: 0.625rem; }
+        .space-y-3 > * + * { margin-top: 0.75rem; }
+        .space-y-3\.5 > * + * { margin-top: 0.875rem; }
+        .space-y-4 > * + * { margin-top: 1rem; }
+        .space-y-7 > * + * { margin-top: 1.75rem; }
+        .w-full { width: 100%; }
+        .w-3 { width: 0.75rem; }
+        .w-4 { width: 1rem; }
+        .w-5 { width: 1.25rem; }
+        .w-8 { width: 2rem; }
+        .w-14 { width: 3.5rem; }
+        .w-64 { width: 16rem; }
+        .w-72 { width: 18rem; }
+        .h-full { height: 100%; }
+        .h-3 { height: 0.75rem; }
+        .h-4 { height: 1rem; }
+        .h-5 { height: 1.25rem; }
+        .h-8 { height: 2rem; }
+        .h-64 { height: 16rem; }
+        .h-72 { height: 18rem; }
+        .max-w-md { max-width: 28rem; }
+        .max-w-4xl { max-width: 56rem; }
+        .max-h-36 { max-height: 9rem; }
+        .max-h-40 { max-height: 10rem; }
+        .max-h-44 { max-height: 11rem; }
+        .min-w-0 { min-width: 0; }
+        .p-2 { padding: 0.5rem; }
+        .p-3 { padding: 0.75rem; }
+        .p-3\.5 { padding: 0.875rem; }
+        .p-4 { padding: 1rem; }
+        .px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
+        .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+        .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+        .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+        .px-3\.5 { padding-left: 0.875rem; padding-right: 0.875rem; }
+        .px-4 { padding-left: 1rem; padding-right: 1rem; }
+        .px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+        .px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+        .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+        .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+        .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+        .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+        .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+        .py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+        .py-5 { padding-top: 1.25rem; padding-bottom: 1.25rem; }
+        .py-7 { padding-top: 1.75rem; padding-bottom: 1.75rem; }
+        .py-10 { padding-top: 2.5rem; padding-bottom: 2.5rem; }
+        .pt-1 { padding-top: 0.25rem; }
+        .pr-1 { padding-right: 0.25rem; }
+        .mb-0\.5 { margin-bottom: 0.125rem; }
+        .mb-1 { margin-bottom: 0.25rem; }
+        .mb-1\.5 { margin-bottom: 0.375rem; }
+        .mb-2 { margin-bottom: 0.5rem; }
+        .mt-1\.5 { margin-top: 0.375rem; }
+        .mt-2 { margin-top: 0.5rem; }
+        .mt-2\.5 { margin-top: 0.625rem; }
+        .mt-3 { margin-top: 0.75rem; }
+        .ml-0\.5 { margin-left: 0.125rem; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-xs { font-size: 0.75rem; line-height: 1rem; }
+        .text-\[11px\] { font-size: 11px; line-height: 1.4; }
+        .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+        .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+        .font-normal { font-weight: 400; }
+        .font-medium { font-weight: 500; }
+        .font-semibold { font-weight: 600; }
+        .font-bold { font-weight: 700; }
+        .font-extrabold { font-weight: 800; }
+        .uppercase { text-transform: uppercase; }
+        .italic { font-style: italic; }
+        .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .tracking-tight { letter-spacing: -0.025em; }
+        .tracking-wider { letter-spacing: 0.05em; }
+        .tracking-\[0\.2em\] { letter-spacing: 0.2em; }
+        .opacity-0 { opacity: 0; }
+        .opacity-60 { opacity: 0.6; }
+        .opacity-65 { opacity: 0.65; }
+        .opacity-80 { opacity: 0.8; }
+        .opacity-85 { opacity: 0.85; }
+        .rounded { border-radius: 0.25rem; }
+        .rounded-md { border-radius: 0.375rem; }
+        .rounded-lg { border-radius: 0.5rem; }
+        .rounded-xl { border-radius: 0.75rem; }
+        .rounded-2xl { border-radius: 1rem; }
+        .rounded-3xl { border-radius: 1.5rem; }
+        .rounded-full { border-radius: 9999px; }
+        .border { border: 1px solid #e2e8f0; }
+        .border-0 { border: 0; }
+        .border-t { border-top: 1px solid #f1f5f9; }
+        .border-b { border-bottom: 1px solid #f1f5f9; }
+        .border-l { border-left: 1px solid rgba(226, 232, 240, 0.8); }
+        .border-slate-100 { border-color: #f1f5f9; }
+        .border-slate-200 { border-color: #e2e8f0; }
+        .border-emerald-100 { border-color: #d1fae5; }
+        .border-emerald-500 { border-color: #10b981; }
+        .border-rose-200 { border-color: #fecdd3; }
+        .border-rose-600 { border-color: #e11d48; }
+        .border-white\/90 { border-color: rgba(255, 255, 255, 0.9); }
+        .bg-white { background-color: #ffffff; }
+        .bg-white\/80 { background-color: rgba(255, 255, 255, 0.8); }
+        .bg-white\/95 { background-color: rgba(255, 255, 255, 0.95); }
+        .bg-transparent { background-color: transparent; }
+        .bg-slate-50 { background-color: #f8fafc; }
+        .bg-slate-50\/70 { background-color: rgba(248, 250, 252, 0.7); }
+        .bg-slate-50\/80 { background-color: rgba(248, 250, 252, 0.8); }
+        .bg-slate-100 { background-color: #f1f5f9; }
+        .bg-slate-800 { background-color: #1e293b; }
+        .bg-slate-900\/20 { background-color: rgba(15, 23, 42, 0.2); }
+        .bg-emerald-50 { background-color: #ecfdf5; }
+        .bg-emerald-500 { background-color: #10b981; }
+        .bg-amber-600 { background-color: #d97706; }
+        .bg-teal-500 { background-color: #14b8a6; }
+        .bg-sky-500 { background-color: #0ea5e9; }
+        .bg-rose-600 { background-color: #e11d48; }
+        .text-white { color: #ffffff; }
+        .text-slate-400 { color: #94a3b8; }
+        .text-slate-500 { color: #64748b; }
+        .text-slate-600 { color: #475569; }
+        .text-slate-700 { color: #334155; }
+        .text-slate-800 { color: #1e293b; }
+        .text-slate-900 { color: #0f172a; }
+        .text-emerald-500 { color: #10b981; }
+        .text-emerald-600 { color: #059669; }
+        .text-emerald-700 { color: #047857; }
+        .text-emerald-800 { color: #065f46; }
+        .text-rose-500 { color: #f43f5e; }
+        .text-rose-600 { color: #e11d48; }
+        .shadow-sm { box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); }
+        .shadow-md { box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.05); }
+        .shadow-lg { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.05); }
+        .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.2); }
+        .backdrop-blur-md { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+        .backdrop-blur-xl { backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+        .overflow-x-hidden { overflow-x: hidden; }
+        .overflow-y-auto { overflow-y: auto; }
+        .pointer-events-none { pointer-events: none; }
+        .cursor-pointer { cursor: pointer; }
+        .select-none { user-select: none; }
+        .select-text { user-select: text; }
+        .transition-all { transition: all 0.2s ease; }
+        .transition-colors { transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease; }
+        .transition-opacity { transition: opacity 0.3s ease; }
+        .transition-transform { transition: transform 0.3s ease; }
+        .leading-none { line-height: 1; }
+        button { font: inherit; background: transparent; border: none; }
+        input[type="text"], input[type="date"], input[type="time"] { font: inherit; }
+        @media (min-width: 640px) {
+            .sm\:inline { display: inline; }
+            .sm\:top-6 { top: 1.5rem; }
+            .sm\:right-6 { right: 1.5rem; }
+            .sm\:p-6 { padding: 1.5rem; }
+            .sm\:py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+            .sm\:py-9 { padding-top: 2.25rem; padding-bottom: 2.25rem; }
+            .sm\:px-4 { padding-left: 1rem; padding-right: 1rem; }
+            .sm\:px-10 { padding-left: 2.5rem; padding-right: 2.5rem; }
+            .sm\:gap-6 { gap: 1.5rem; }
+        }
+        @media (min-width: 768px) {
+            .md\:p-10 { padding: 2.5rem; }
+            .md\:gap-7 { gap: 1.75rem; }
+        }
+    </style>
+</head>
+<body class="relative overflow-x-hidden flex flex-col items-center justify-center p-4 sm:p-6 md:p-10 select-none">
+
+    <!-- Dekorative sanfte Lichtpunkte im Hintergrund -->
+    <div id="blob-1" class="bg-blob w-72 h-72 sm:w-96 sm:h-96 -top-20 -left-20 bg-emerald-200/60"></div>
+    <div id="blob-2" class="bg-blob w-72 h-72 sm:w-96 sm:h-96 -bottom-24 -right-24 bg-amber-100/80"></div>
+    <div id="blob-3" class="bg-blob w-64 h-64 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-sky-100/50"></div>
+
+    <!-- Dezenter Zahnrad-Button oben rechts -->
+    <button id="open-settings-btn" type="button" aria-label="Einstellungen öffnen"
+        class="fixed top-4 right-4 sm:top-6 sm:right-6 z-30 flex items-center gap-2 px-3.5 py-2.5 sm:px-4 sm:py-2.5 rounded-full bg-white/80 hover:bg-white text-slate-700 shadow-md shadow-slate-900/5 border border-white/90 backdrop-blur-md transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer">
+        <svg class="w-5 h-5 transition-transform duration-300 group-hover:rotate-45" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+        </svg>
+        <span class="hidden sm:inline text-sm font-semibold">Einstellungen</span>
+    </button>
+
+    <!-- Hauptbereich mit den 3 luftigen Karten -->
+    <main id="main-container" class="relative z-10 w-full max-w-4xl flex flex-col items-center justify-center gap-5 sm:gap-6 md:gap-7 py-10 sm:py-6">
+
+        <!-- 1. Karte: Aktuelle Zeit & Datum ("Jetzt") -->
+        <section id="card-time" class="glass-card w-full rounded-3xl px-6 py-7 sm:px-10 sm:py-9 text-center">
+            <p id="label-time-heading" class="scaled-label uppercase tracking-[0.2em] font-semibold opacity-60 mb-2">jetzt:</p>
+            <p id="display-date" class="scaled-time-sub font-semibold opacity-85 mb-1.5">Lade Datum...</p>
+            <p id="display-clock" class="scaled-time-main font-extrabold tracking-tight tabular-nums">00:00:00 Uhr</p>
+        </section>
+
+        <!-- 2. Karte: Regulärer Countdown ("Noch") -->
+        <section id="card-countdown" class="glass-card w-full rounded-3xl px-6 py-7 sm:px-10 sm:py-9 text-center">
+            <p id="label-countdown-heading" class="scaled-label uppercase tracking-[0.2em] font-semibold opacity-60 mb-2">noch:</p>
+            <div id="countdown-active-wrap" class="flex flex-col items-center gap-1">
+                <p id="display-countdown-days" class="scaled-countdown-days font-extrabold tracking-tight tabular-nums">0 Tage</p>
+                <p id="display-countdown-clock" class="scaled-countdown-clock font-bold opacity-80 tabular-nums">00:00:00</p>
+            </div>
+            <p id="display-countdown-reached" class="hidden scaled-countdown-days font-extrabold tracking-tight">Ziel erreicht! 🎉</p>
+            <p id="display-countdown-subtitle" class="scaled-label font-medium opacity-65 mt-3">bis zum 01.09.2027</p>
+        </section>
+
+        <!-- 3. Karte: Netto-Arbeitstage ("Entspricht") -->
+        <section id="card-workdays" class="glass-card w-full rounded-3xl px-6 py-7 sm:px-10 sm:py-9 text-center">
+            <p id="label-workdays-heading" class="scaled-label uppercase tracking-[0.2em] font-semibold opacity-60 mb-2">entspricht:</p>
+            <p id="display-workdays" class="scaled-workdays font-extrabold tracking-tight tabular-nums" style="color: var(--accent-color);">0 Arbeitstagen</p>
+            <p id="display-workdays-info" class="scaled-label font-medium opacity-60 mt-2.5">exkl. Wochenenden, Feiertage &amp; Urlaub</p>
+        </section>
+
+    </main>
+
+    <!-- Backdrop für Slide-Over Drawer -->
+    <div id="drawer-backdrop" class="fixed inset-0 bg-slate-900/20 backdrop-blur-xs z-40 opacity-0 pointer-events-none transition-opacity duration-300"></div>
+
+    <!-- Slide-Over Einstellungs-Panel -->
+    <aside id="settings-drawer" aria-label="Einstellungen"
+        class="fixed top-0 right-0 h-full w-full max-w-md bg-white/95 backdrop-blur-xl shadow-2xl border-l border-slate-200/80 z-50 transform translate-x-full transition-transform duration-300 ease-out flex flex-col text-slate-800 select-text">
+        
+        <!-- Drawer Header -->
+        <div class="flex items-center justify-between px-6 py-5 border-b border-slate-100 shrink-0">
+            <div>
+                <h2 class="text-lg font-bold text-slate-900">Einstellungen</h2>
+                <p class="text-xs text-slate-500">Alle Änderungen werden automatisch gespeichert</p>
+            </div>
+            <button id="close-settings-btn" type="button" aria-label="Einstellungen schließen"
+                class="p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Drawer Scrollbarer Inhalt -->
+        <div class="flex-1 overflow-y-auto px-6 py-5 space-y-7">
+
+            <!-- 1. Ziel-Datum & Titel -->
+            <div class="space-y-3.5">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                    </svg>
+                    Zeitraum &amp; Titel
+                </h3>
+
+                <!-- Anfangsdatum: Aktuell oder Eigenes -->
+                <div class="p-3 rounded-2xl bg-slate-50/80 border border-slate-100 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-700">Anfangsdatum</span>
+                        <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+                            <input id="toggle-custom-start" type="checkbox" class="accent-emerald-500 rounded cursor-pointer">
+                            Eigenes Datum
+                        </label>
+                    </div>
+                    <div id="custom-start-wrap" class="hidden">
+                        <input id="input-start-date" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                    </div>
+                    <p id="start-date-auto-hint" class="text-[11px] text-slate-400">Berechnet automatisch ab dem aktuellen Datum (heute).</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="input-target-date" class="block text-xs font-medium text-slate-600 mb-1">Ziel-Datum</label>
+                        <input id="input-target-date" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                    </div>
+                    <div>
+                        <label for="input-target-time" class="block text-xs font-medium text-slate-600 mb-1">Ziel-Uhrzeit</label>
+                        <input id="input-target-time" type="time" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                    </div>
+                </div>
+                <div>
+                    <label for="input-target-title" class="block text-xs font-medium text-slate-600 mb-1">Eigener Titel / Beschriftung <span class="text-slate-400 font-normal">(leer = automatisch)</span></label>
+                    <input id="input-target-title" type="text" placeholder="z.B. bis zum Ruhestand am 01.09.2027"
+                        class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                </div>
+            </div>
+
+            <hr class="border-slate-100">
+
+            <!-- 2. Sichtbarkeit & Beschriftungen -->
+            <div class="space-y-4">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                    </svg>
+                    Sichtbarkeit &amp; Beschriftungen
+                </h3>
+
+                <!-- Aktuelle Zeit -->
+                <div class="p-3 rounded-2xl bg-slate-50/80 border border-slate-100 space-y-2.5">
+                    <label class="flex items-center justify-between cursor-pointer">
+                        <span class="text-sm font-semibold text-slate-700">Aktuelle Zeit anzeigen</span>
+                        <input id="toggle-show-time" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer">
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-slate-500 w-14">Label:</span>
+                        <input id="input-label-time" type="text" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                    </div>
+                    <div class="flex gap-4 pt-1">
+                        <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+                            <input id="toggle-show-seconds" type="checkbox" class="accent-emerald-500 rounded cursor-pointer">
+                            Sekunden
+                        </label>
+                        <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+                            <input id="toggle-show-weekday" type="checkbox" class="accent-emerald-500 rounded cursor-pointer">
+                            Wochentag
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Countdown -->
+                <div class="p-3 rounded-2xl bg-slate-50/80 border border-slate-100 space-y-2.5">
+                    <label class="flex items-center justify-between cursor-pointer">
+                        <span class="text-sm font-semibold text-slate-700">Countdown anzeigen</span>
+                        <input id="toggle-show-countdown" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer">
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-slate-500 w-14">Label:</span>
+                        <input id="input-label-countdown" type="text" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                    </div>
+                </div>
+
+                <!-- Arbeitstage -->
+                <div class="p-3 rounded-2xl bg-slate-50/80 border border-slate-100 space-y-2.5">
+                    <label class="flex items-center justify-between cursor-pointer">
+                        <span class="text-sm font-semibold text-slate-700">Arbeitstage anzeigen</span>
+                        <input id="toggle-show-workdays" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer">
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-slate-500 w-14">Label:</span>
+                        <input id="input-label-workdays" type="text" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-slate-100">
+
+            <!-- 3. Arbeitstage & Feiertags-/Urlaubsverwaltung -->
+            <div class="space-y-4">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                    </svg>
+                    Arbeitstage &amp; Freie Tage
+                </h3>
+
+                <!-- Wochentage als Chips -->
+                <div>
+                    <p class="text-xs font-medium text-slate-600 mb-2">Welche Wochentage zählen als Arbeitstage?</p>
+                    <div id="weekday-chips" class="flex flex-wrap gap-1.5">
+                        <!-- Wird per JS befüllt (Mo - So) -->
+                    </div>
+                </div>
+
+                <!-- Statistik der freien Tage -->
+                <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-100 text-xs text-emerald-800">
+                    <span>Abgezogene Werktage bis zum Ziel:</span>
+                    <strong id="stats-free-days" class="text-sm font-bold tabular-nums">0</strong>
+                </div>
+
+                <!-- Gesetzliche Feiertage (Haupt-Toggle + ausklappbare Detail-Liste) -->
+                <div class="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-100 space-y-2.5">
+                    <label class="flex items-center justify-between cursor-pointer">
+                        <span class="text-xs font-bold text-slate-700">Gesetzliche Feiertage abziehen</span>
+                        <input id="toggle-public-holidays" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer">
+                    </label>
+                    <details class="group">
+                        <summary class="text-[11px] font-medium text-emerald-600 hover:text-emerald-700 cursor-pointer select-none list-none flex items-center gap-1">
+                            <span class="transition-transform group-open:rotate-90 inline-block">▸</span>
+                            Relevante Feiertage im Zeitraum anpassen
+                        </summary>
+                        <div id="public-holidays-list" class="mt-2 max-h-44 overflow-y-auto space-y-1.5 pr-1">
+                            <!-- Wird per JS befüllt -->
+                        </div>
+                    </details>
+                </div>
+
+                <!-- Schulferien Schleswig-Holstein (SH) & NRW -->
+                <div class="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-100 space-y-3">
+                    <div>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="text-xs font-bold text-slate-700">Schulferien Schleswig-Holstein (SH) abziehen</span>
+                            <input id="toggle-ferien-sh" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer">
+                        </label>
+                        <details class="group mt-1.5">
+                            <summary class="text-[11px] font-medium text-slate-500 hover:text-slate-700 cursor-pointer select-none list-none flex items-center gap-1">
+                                <span class="transition-transform group-open:rotate-90 inline-block">▸</span>
+                                Relevante Zeiträume SH ansehen
+                            </summary>
+                            <div id="ferien-sh-list" class="mt-1.5 max-h-36 overflow-y-auto space-y-1 pr-1 text-[11px] text-slate-600">
+                                <!-- Wird per JS befüllt -->
+                            </div>
+                        </details>
+                    </div>
+                    <hr class="border-slate-200/70">
+                    <div>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="text-xs font-bold text-slate-700">Schulferien Nordrhein-Westfalen (NRW) abziehen</span>
+                            <input id="toggle-ferien-nrw" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer">
+                        </label>
+                        <details class="group mt-1.5">
+                            <summary class="text-[11px] font-medium text-slate-500 hover:text-slate-700 cursor-pointer select-none list-none flex items-center gap-1">
+                                <span class="transition-transform group-open:rotate-90 inline-block">▸</span>
+                                Relevante Zeiträume NRW ansehen
+                            </summary>
+                            <div id="ferien-nrw-list" class="mt-1.5 max-h-36 overflow-y-auto space-y-1 pr-1 text-[11px] text-slate-600">
+                                <!-- Wird per JS befüllt -->
+                            </div>
+                        </details>
+                    </div>
+                </div>
+
+                <!-- Eigener Urlaub / Abbau Mehrarbeit -->
+                <div class="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-100 space-y-2.5">
+                    <label class="flex items-center justify-between cursor-pointer">
+                        <span class="text-xs font-bold text-slate-700">Eigenen Urlaub / Abbau abziehen</span>
+                        <input id="toggle-custom-vacation" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer">
+                    </label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label for="add-holiday-from" class="block text-[11px] text-slate-500 mb-0.5">Von</label>
+                            <input id="add-holiday-from" type="date" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                        </div>
+                        <div>
+                            <label for="add-holiday-to" class="block text-[11px] text-slate-500 mb-0.5">Bis <span class="text-slate-400">(optional)</span></label>
+                            <input id="add-holiday-to" type="date" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                        </div>
+                    </div>
+                    <button id="add-holiday-btn" type="button"
+                        class="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold transition-colors cursor-pointer">
+                        + Hinzufügen
+                    </button>
+                    <div class="pt-1">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-[11px] font-medium text-slate-500">Eigene Einträge (<span id="holidays-total-count">0</span>)</span>
+                        </div>
+                        <div id="holidays-list" class="max-h-40 overflow-y-auto flex flex-wrap gap-1.5 p-2 rounded-xl border border-slate-100 bg-white/80">
+                            <!-- Wird per JS befüllt -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-slate-100">
+
+            <!-- 4. Design & Farben -->
+            <div class="space-y-4">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"></path>
+                    </svg>
+                    Design &amp; Farben
+                </h3>
+
+                <!-- Farbschema-Presets -->
+                <div>
+                    <p class="text-xs font-medium text-slate-600 mb-2">Farbschema-Presets</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" data-preset="fresh" class="preset-btn px-3 py-2 rounded-xl border border-slate-200 hover:border-emerald-400 bg-gradient-to-br from-[#f4f7f6] to-[#eef3f2] text-xs font-semibold text-slate-700 text-left flex items-center gap-2 transition-all cursor-pointer">
+                            <span class="w-3 h-3 rounded-full bg-emerald-500 shrink-0"></span>
+                            Frisch &amp; Hell
+                        </button>
+                        <button type="button" data-preset="beige" class="preset-btn px-3 py-2 rounded-xl border border-slate-200 hover:border-amber-400 bg-gradient-to-br from-[#fdf8f0] to-[#f5ebe0] text-xs font-semibold text-stone-700 text-left flex items-center gap-2 transition-all cursor-pointer">
+                            <span class="w-3 h-3 rounded-full bg-amber-600 shrink-0"></span>
+                            Sonniges Beige
+                        </button>
+                        <button type="button" data-preset="mint" class="preset-btn px-3 py-2 rounded-xl border border-slate-200 hover:border-teal-400 bg-gradient-to-br from-[#eefbf5] to-[#e0f5ec] text-xs font-semibold text-teal-900 text-left flex items-center gap-2 transition-all cursor-pointer">
+                            <span class="w-3 h-3 rounded-full bg-teal-500 shrink-0"></span>
+                            Pastell-Minze
+                        </button>
+                        <button type="button" data-preset="sky" class="preset-btn px-3 py-2 rounded-xl border border-slate-200 hover:border-sky-400 bg-gradient-to-br from-[#f0f7ff] to-[#e6f0fa] text-xs font-semibold text-slate-800 text-left flex items-center gap-2 transition-all cursor-pointer">
+                            <span class="w-3 h-3 rounded-full bg-sky-500 shrink-0"></span>
+                            Himmelblau
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Individuelle Farbwahl -->
+                <div class="grid grid-cols-3 gap-2">
+                    <label class="flex flex-col items-center gap-1 p-2 rounded-xl bg-slate-50 border border-slate-100 cursor-pointer">
+                        <input id="color-bg" type="color" class="w-8 h-8 rounded-lg border-0 bg-transparent cursor-pointer">
+                        <span class="text-[11px] font-medium text-slate-600">Hintergrund</span>
+                    </label>
+                    <label class="flex flex-col items-center gap-1 p-2 rounded-xl bg-slate-50 border border-slate-100 cursor-pointer">
+                        <input id="color-text" type="color" class="w-8 h-8 rounded-lg border-0 bg-transparent cursor-pointer">
+                        <span class="text-[11px] font-medium text-slate-600">Text</span>
+                    </label>
+                    <label class="flex flex-col items-center gap-1 p-2 rounded-xl bg-slate-50 border border-slate-100 cursor-pointer">
+                        <input id="color-accent" type="color" class="w-8 h-8 rounded-lg border-0 bg-transparent cursor-pointer">
+                        <span class="text-[11px] font-medium text-slate-600">Arbeitstage</span>
+                    </label>
+                </div>
+
+                <!-- Schriftgrößen-Skalierung -->
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label for="input-font-scale" class="text-xs font-medium text-slate-600">Schriftgröße</label>
+                        <span id="font-scale-value" class="text-xs font-bold text-slate-700 tabular-nums">100%</span>
+                    </div>
+                    <input id="input-font-scale" type="range" min="0.7" max="1.35" step="0.05" class="w-full cursor-pointer">
+                </div>
+
+                <!-- Layout-Umschaltung -->
+                <div>
+                    <p class="text-xs font-medium text-slate-600 mb-2">Layout-Stil</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" data-layout="cards" class="layout-btn py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer">
+                            Kompakt / Karten
+                        </button>
+                        <button type="button" data-layout="minimal" class="layout-btn py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer">
+                            Minimalistisch
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Drawer Footer mit Zurücksetzen-Button -->
+        <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/70 shrink-0 flex items-center justify-between gap-3">
+            <button id="reset-btn" type="button"
+                class="px-4 py-2 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-semibold transition-colors cursor-pointer">
+                Zurücksetzen
+            </button>
+            <button id="done-settings-btn" type="button"
+                class="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition-colors cursor-pointer">
+                Fertig
+            </button>
+        </div>
+    </aside>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-full bg-slate-800 text-white text-xs font-semibold shadow-lg pointer-events-none"></div>
+
+    <script>
+        // Gesetzliche Feiertage 2026 & 2027 mit Bezeichnungen
+        const PUBLIC_HOLIDAYS = [
+            // 2026
+            { date: "2026-01-01", name: "Neujahr (2026)" },
+            { date: "2026-04-03", name: "Karfreitag (2026)" },
+            { date: "2026-04-06", name: "Ostermontag (2026)" },
+            { date: "2026-05-01", name: "Tag der Arbeit (2026)" },
+            { date: "2026-05-14", name: "Christi Himmelfahrt (2026)" },
+            { date: "2026-05-25", name: "Pfingstmontag (2026)" },
+            { date: "2026-10-03", name: "Tag der Deutschen Einheit (2026)" },
+            { date: "2026-10-31", name: "Reformationstag (2026)" },
+            { date: "2026-12-25", name: "1. Weihnachtstag (2026)" },
+            { date: "2026-12-26", name: "2. Weihnachtstag (2026)" },
+            // 2027
+            { date: "2027-01-01", name: "Neujahr (2027)" },
+            { date: "2027-03-26", name: "Karfreitag (2027)" },
+            { date: "2027-03-29", name: "Ostermontag (2027)" },
+            { date: "2027-05-01", name: "Tag der Arbeit (2027)" },
+            { date: "2027-05-06", name: "Christi Himmelfahrt (2027)" },
+            { date: "2027-05-17", name: "Pfingstmontag (2027)" },
+            { date: "2027-10-03", name: "Tag der Deutschen Einheit (2027)" },
+            { date: "2027-10-31", name: "Reformationstag (2027)" },
+            { date: "2027-12-25", name: "1. Weihnachtstag (2027)" },
+            { date: "2027-12-26", name: "2. Weihnachtstag (2027)" }
+        ];
+
+        // Schulferien Schleswig-Holstein (SH) 2026 & 2027
+        const SCHOOL_HOLIDAYS_SH = [
+            { name: "Osterferien 2026", start: "2026-03-26", end: "2026-04-10" },
+            { name: "Pfingstferien 2026", start: "2026-05-15", end: "2026-05-15" },
+            { name: "Sommerferien 2026", start: "2026-07-04", end: "2026-08-15" },
+            { name: "Herbstferien 2026", start: "2026-10-12", end: "2026-10-24" },
+            { name: "Weihnachtsferien 2026/27", start: "2026-12-21", end: "2027-01-06" },
+            { name: "Osterferien 2027", start: "2027-03-22", end: "2027-04-10" },
+            { name: "Pfingstferien 2027", start: "2027-05-07", end: "2027-05-07" },
+            { name: "Sommerferien 2027", start: "2027-07-03", end: "2027-08-14" },
+            { name: "Herbstferien 2027", start: "2027-10-11", end: "2027-10-23" },
+            { name: "Weihnachtsferien 2027/28", start: "2027-12-23", end: "2028-01-07" }
+        ];
+
+        // Schulferien Nordrhein-Westfalen (NRW) 2026 & 2027
+        const SCHOOL_HOLIDAYS_NRW = [
+            { name: "Osterferien 2026", start: "2026-03-30", end: "2026-04-11" },
+            { name: "Pfingstferien 2026", start: "2026-05-26", end: "2026-05-26" },
+            { name: "Sommerferien 2026", start: "2026-07-20", end: "2026-09-01" },
+            { name: "Herbstferien 2026", start: "2026-10-17", end: "2026-10-31" },
+            { name: "Weihnachtsferien 2026/27", start: "2026-12-23", end: "2027-01-06" },
+            { name: "Osterferien 2027", start: "2027-03-22", end: "2027-04-10" },
+            { name: "Pfingstferien 2027", start: "2027-05-18", end: "2027-05-18" },
+            { name: "Sommerferien 2027", start: "2027-07-19", end: "2027-08-31" },
+            { name: "Herbstferien 2027", start: "2027-10-23", end: "2027-11-06" },
+            { name: "Weihnachtsferien 2027/28", start: "2027-12-24", end: "2028-01-08" }
+        ];
+
+        // Exakte Standard-Urlaubstage / Abbau Mehrarbeit aus dem Originalcode
+        const DEFAULT_CUSTOM_VACATION = [
+            // Urlaub / Abbau Mehrarbeit 2026
+            "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-28", "2026-12-29", "2026-12-30",
+
+            // Urlaub 2027
+            "2027-01-04", "2027-01-05", "2027-01-06",
+            "2027-03-22", "2027-03-23", "2027-03-24", "2027-03-25",
+            "2027-03-30", "2027-03-31", "2027-04-01", "2027-04-02",
+            "2027-04-05", "2027-04-06", "2027-04-07", "2027-04-08", "2027-04-09",
+            "2027-05-07",
+            "2027-07-12", "2027-07-13", "2027-07-14", "2027-07-15", "2027-07-16",
+            "2027-07-19", "2027-07-20", "2027-07-21", "2027-07-22", "2027-07-23",
+            "2027-07-26", "2027-07-27", "2027-07-28", "2027-07-29", "2027-07-30",
+            "2027-08-02", "2027-08-03", "2027-08-04", "2027-08-05", "2027-08-06",
+            "2027-08-09", "2027-08-10", "2027-08-11", "2027-08-12", "2027-08-13",
+            "2027-08-16", "2027-08-17", "2027-08-18", "2027-08-19", "2027-08-20",
+            "2027-08-23", "2027-08-24", "2027-08-25", "2027-08-26", "2027-08-27",
+            "2027-08-30", "2027-08-31"
+        ];
+
+        const PRESETS = {
+            fresh: {
+                bgGradient: "linear-gradient(135deg, #f4f7f6 0%, #fdfbf7 50%, #eef3f2 100%)",
+                bgColor: "#f4f7f6",
+                textColor: "#2c3e50",
+                accentColor: "#10b981",
+                blobs: ["rgba(167, 243, 208, 0.55)", "rgba(254, 243, 199, 0.75)", "rgba(224, 242, 254, 0.5)"]
+            },
+            beige: {
+                bgGradient: "linear-gradient(135deg, #fdf8f0 0%, #faf3e8 50%, #f5ebe0 100%)",
+                bgColor: "#fdf8f0",
+                textColor: "#443730",
+                accentColor: "#d97706",
+                blobs: ["rgba(253, 230, 138, 0.45)", "rgba(254, 215, 170, 0.5)", "rgba(245, 222, 179, 0.4)"]
+            },
+            mint: {
+                bgGradient: "linear-gradient(135deg, #eefbf5 0%, #f4fdf9 50%, #e0f5ec 100%)",
+                bgColor: "#eefbf5",
+                textColor: "#134e4a",
+                accentColor: "#0d9488",
+                blobs: ["rgba(153, 246, 228, 0.45)", "rgba(187, 247, 208, 0.5)", "rgba(204, 251, 241, 0.55)"]
+            },
+            sky: {
+                bgGradient: "linear-gradient(135deg, #f0f7ff 0%, #f8fbff 50%, #e6f0fa 100%)",
+                bgColor: "#f0f7ff",
+                textColor: "#1e3a5f",
+                accentColor: "#0284c7",
+                blobs: ["rgba(186, 230, 253, 0.55)", "rgba(224, 231, 255, 0.5)", "rgba(199, 210, 254, 0.4)"]
+            }
+        };
+
+        const DEFAULT_SETTINGS = {
+            useCustomStartDate: false,
+            customStartDate: "",
+            targetDate: "2027-09-01",
+            targetTime: "00:00",
+            targetTitle: "",
+            showTime: true,
+            showCountdown: true,
+            showWorkdays: true,
+            labelTime: "jetzt:",
+            labelCountdown: "noch:",
+            labelWorkdays: "entspricht:",
+            showSeconds: true,
+            showWeekday: true,
+            workWeekdays: [1, 2, 3, 4, 5], // 0=So, 1=Mo, ..., 6=Sa (Wochenenden ausgeschlossen)
+            deductPublicHolidays: true,
+            enabledPublicHolidays: PUBLIC_HOLIDAYS.map(h => h.date),
+            deductFerienSH: true,
+            deductFerienNRW: false,
+            schoolHolidaysSH: structuredClone(SCHOOL_HOLIDAYS_SH),
+            schoolHolidaysNRW: structuredClone(SCHOOL_HOLIDAYS_NRW),
+            deductCustomVacation: true,
+            holidays: [...DEFAULT_CUSTOM_VACATION],
+            preset: "fresh",
+            useCustomBg: false,
+            bgColor: "#f4f7f6",
+            textColor: "#2c3e50",
+            accentColor: "#10b981",
+            fontScale: 1,
+            layout: "cards"
+        };
+
+        const STORAGE_KEY = "countdown_app_settings_v1";
+        const WEEKDAYS_FULL = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+        const WEEKDAYS_SHORT = [
+            { day: 1, label: "Mo" },
+            { day: 2, label: "Di" },
+            { day: 3, label: "Mi" },
+            { day: 4, label: "Do" },
+            { day: 5, label: "Fr" },
+            { day: 6, label: "Sa" },
+            { day: 0, label: "So" }
+        ];
+
+        let settings = loadSettings();
+        let resetConfirmTimer = null;
+        let toastTimer = null;
+
+        // Cache für die einmalige Berechnung der Arbeitstage & freien Tage
+        let cachedDayCalculation = {
+            workdays: 0,
+            freeDaysInRange: 0,
+            calculatedForDate: null
+        };
+
+        // Hilfsfunktionen
+        function pad(num) {
+            return String(num).padStart(2, '0');
+        }
+
+        function toDateString(date) {
+            return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+        }
+
+        function formatDisplayDate(isoDate) {
+            const parts = isoDate.split("-");
+            if (parts.length !== 3) return isoDate;
+            return `${parts[2]}.${parts[1]}.${parts[0]}`;
+        }
+
+        function getTargetDateObject() {
+            const [y, m, d] = (settings.targetDate || "2027-09-01").split("-").map(Number);
+            const [hh, mm] = (settings.targetTime || "00:00").split(":").map(Number);
+            return new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0);
+        }
+
+        function getStartDateObject(now) {
+            if (settings.useCustomStartDate && settings.customStartDate && /^\d{4}-\d{2}-\d{2}$/.test(settings.customStartDate)) {
+                const [y, m, d] = settings.customStartDate.split("-").map(Number);
+                return new Date(y, (m || 1) - 1, d || 1, 0, 0, 0);
+            }
+            return now;
+        }
+
+        function loadSettings() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return structuredClone(DEFAULT_SETTINGS);
+                const parsed = JSON.parse(raw);
+                return {
+                    ...structuredClone(DEFAULT_SETTINGS),
+                    ...parsed,
+                    holidays: Array.isArray(parsed.holidays) ? parsed.holidays : [...DEFAULT_CUSTOM_VACATION],
+                    enabledPublicHolidays: Array.isArray(parsed.enabledPublicHolidays)
+                        ? parsed.enabledPublicHolidays
+                        : PUBLIC_HOLIDAYS.map(h => h.date),
+                    schoolHolidaysSH: Array.isArray(parsed.schoolHolidaysSH)
+                        ? parsed.schoolHolidaysSH
+                        : structuredClone(SCHOOL_HOLIDAYS_SH),
+                    schoolHolidaysNRW: Array.isArray(parsed.schoolHolidaysNRW)
+                        ? parsed.schoolHolidaysNRW
+                        : structuredClone(SCHOOL_HOLIDAYS_NRW),
+                    workWeekdays: Array.isArray(parsed.workWeekdays) ? parsed.workWeekdays : [1, 2, 3, 4, 5]
+                };
+            } catch (e) {
+                return structuredClone(DEFAULT_SETTINGS);
+            }
+        }
+
+        function saveSettings() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+            } catch (e) {
+                // localStorage könnte deaktiviert sein
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById("toast");
+            toast.textContent = msg;
+            toast.classList.remove("hidden", "toast-show");
+            void toast.offsetWidth;
+            toast.classList.add("toast-show");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add("hidden");
+            }, 2200);
+        }
+
+        // Design & Styles anwenden
+        function applyAppearance() {
+            const root = document.documentElement;
+            const preset = PRESETS[settings.preset] || PRESETS.fresh;
+
+            if (settings.useCustomBg) {
+                root.style.setProperty("--bg-gradient", "none");
+                root.style.setProperty("--bg-solid", settings.bgColor);
+            } else {
+                root.style.setProperty("--bg-gradient", preset.bgGradient);
+                root.style.setProperty("--bg-solid", preset.bgColor);
+            }
+
+            root.style.setProperty("--text-color", settings.textColor);
+            root.style.setProperty("--accent-color", settings.accentColor);
+            root.style.setProperty("--font-scale", settings.fontScale);
+
+            const blobColors = preset.blobs || PRESETS.fresh.blobs;
+            document.getElementById("blob-1").style.background = blobColors[0];
+            document.getElementById("blob-2").style.background = blobColors[1];
+            document.getElementById("blob-3").style.background = blobColors[2];
+
+            const mainContainer = document.getElementById("main-container");
+            if (settings.layout === "minimal") {
+                mainContainer.classList.add("layout-minimal");
+            } else {
+                mainContainer.classList.remove("layout-minimal");
+            }
+
+            document.querySelectorAll(".layout-btn").forEach(btn => {
+                if (btn.dataset.layout === settings.layout) {
+                    btn.className = "layout-btn py-2 rounded-xl border border-emerald-500 bg-emerald-50 text-emerald-700 text-xs font-semibold transition-all cursor-pointer";
+                } else {
+                    btn.className = "layout-btn py-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs font-semibold transition-all cursor-pointer";
+                }
+            });
+        }
+
+        // Erweitert ein Set von 'YYYY-MM-DD' Strings um alle Tage eines Ferienzeitraums
+        function addRangesToSet(targetSet, ranges) {
+            ranges.forEach(({ start, end }) => {
+                const cursor = new Date(start + "T00:00:00");
+                const endDate = new Date(end + "T00:00:00");
+                while (cursor <= endDate) {
+                    targetSet.add(toDateString(cursor));
+                    cursor.setDate(cursor.getDate() + 1);
+                }
+            });
+        }
+
+        // Berechnung der verbleibenden Arbeitstage & freien Tage (ohne Doppelzählungen per Set)
+        function calculateDays(startDate) {
+            const targetDate = getTargetDateObject();
+            let currentDay = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+            const targetDay = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
+
+            if (currentDay >= targetDay) {
+                return { workdays: 0, freeDaysInRange: 0 };
+            }
+
+            const combinedOffDays = new Set();
+
+            if (settings.deductPublicHolidays) {
+                settings.enabledPublicHolidays.forEach(d => combinedOffDays.add(d));
+            }
+            if (settings.deductFerienSH) {
+                addRangesToSet(combinedOffDays, settings.schoolHolidaysSH);
+            }
+            if (settings.deductFerienNRW) {
+                addRangesToSet(combinedOffDays, settings.schoolHolidaysNRW);
+            }
+            if (settings.deductCustomVacation) {
+                settings.holidays.forEach(d => combinedOffDays.add(d));
+            }
+
+            const workSet = new Set(settings.workWeekdays);
+            let workdaysCount = 0;
+            let freeDaysInRange = 0;
+
+            while (currentDay < targetDay) {
+                const dayOfWeek = currentDay.getDay();
+                const isWorkWeekday = workSet.has(dayOfWeek);
+                const isOffDay = combinedOffDays.has(toDateString(currentDay));
+
+                if (isWorkWeekday && isOffDay) {
+                    freeDaysInRange++;
+                }
+                if (isWorkWeekday && !isOffDay) {
+                    workdaysCount++;
+                }
+
+                currentDay.setDate(currentDay.getDate() + 1);
+            }
+
+            return { workdays: workdaysCount, freeDaysInRange };
+        }
+
+        // Berechnet die freien Tage & Arbeitstage einmalig neu und speichert sie im Cache
+        function recalculateDays() {
+            const now = new Date();
+            const startDate = getStartDateObject(now);
+            const result = calculateDays(startDate);
+            cachedDayCalculation = {
+                workdays: result.workdays,
+                freeDaysInRange: result.freeDaysInRange,
+                calculatedForDate: toDateString(startDate)
+            };
+        }
+
+        // Live-Anzeige aktualisieren
+        function updateDisplay(forceRecalculate = false) {
+            const now = new Date();
+            const startDate = getStartDateObject(now);
+            const targetDate = getTargetDateObject();
+
+            // Neuberechnung nur bei Bedarf (Einstellungsänderung) oder Tageswechsel um Mitternacht
+            if (forceRecalculate || cachedDayCalculation.calculatedForDate !== toDateString(startDate)) {
+                recalculateDays();
+            }
+
+            // Sichtbarkeit der 3 Karten
+            document.getElementById("card-time").style.display = settings.showTime ? "" : "none";
+            document.getElementById("card-countdown").style.display = settings.showCountdown ? "" : "none";
+            document.getElementById("card-workdays").style.display = settings.showWorkdays ? "" : "none";
+
+            // Labels
+            document.getElementById("label-time-heading").textContent = settings.labelTime;
+            document.getElementById("label-countdown-heading").textContent = settings.labelCountdown;
+            document.getElementById("label-workdays-heading").textContent = settings.labelWorkdays;
+
+            // 1. Aktuelles Datum & Uhrzeit
+            const dateStr = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()}`;
+            document.getElementById("display-date").textContent = settings.showWeekday
+                ? `${WEEKDAYS_FULL[now.getDay()]}, ${dateStr}`
+                : dateStr;
+
+            const timeStr = settings.showSeconds
+                ? `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())} Uhr`
+                : `${pad(now.getHours())}:${pad(now.getMinutes())} Uhr`;
+            document.getElementById("display-clock").textContent = timeStr;
+
+            // 2. Countdown & 3. Arbeitstage
+            const diffMs = targetDate - startDate;
+            const targetDateStr = `${pad(targetDate.getDate())}.${pad(targetDate.getMonth() + 1)}.${targetDate.getFullYear()}`;
+            const startDatePrefix = settings.useCustomStartDate && settings.customStartDate
+                ? `ab ${formatDisplayDate(settings.customStartDate)} `
+                : "";
+            const subtitleText = settings.targetTitle.trim()
+                ? settings.targetTitle.trim()
+                : `${startDatePrefix}bis zum ${targetDateStr}`;
+            document.getElementById("display-countdown-subtitle").textContent = subtitleText;
+
+            const { workdays, freeDaysInRange } = cachedDayCalculation;
+            document.getElementById("stats-free-days").textContent = `${freeDaysInRange} Tage`;
+
+            // Dezenter Info-Hinweis unter den Arbeitstagen, welche Abzüge aktiv sind
+            const activeDeductions = [];
+            if (settings.deductPublicHolidays && settings.enabledPublicHolidays.length > 0) {
+                activeDeductions.push("Gesetzl. Feiertage");
+            }
+            if (settings.deductCustomVacation && settings.holidays.length > 0) {
+                activeDeductions.push("Eigener Urlaub");
+            }
+            if (settings.deductFerienSH) activeDeductions.push("Ferien SH");
+            if (settings.deductFerienNRW) activeDeductions.push("Ferien NRW");
+
+            document.getElementById("display-workdays-info").textContent = activeDeductions.length > 0
+                ? `Inkl. Abzug: ${activeDeductions.join(", ")}`
+                : "Ohne Feiertags- & Urlaubsabzug (nur Wochenenden exkl.)";
+
+            if (diffMs > 0) {
+                const totalSeconds = Math.floor(diffMs / 1000);
+                const days = Math.floor(totalSeconds / 86400);
+                const hours = Math.floor((totalSeconds % 86400) / 3600);
+                const minutes = Math.floor((totalSeconds % 3600) / 60);
+                const seconds = totalSeconds % 60;
+
+                document.getElementById("countdown-active-wrap").classList.remove("hidden");
+                document.getElementById("display-countdown-reached").classList.add("hidden");
+                document.getElementById("display-countdown-days").textContent = days === 1 ? "1 Tag" : `${days} Tage`;
+                document.getElementById("display-countdown-clock").textContent = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+                document.getElementById("display-workdays").textContent = workdays === 1 ? "1 Arbeitstag" : `${workdays} Arbeitstagen`;
+            } else {
+                document.getElementById("countdown-active-wrap").classList.add("hidden");
+                document.getElementById("display-countdown-reached").classList.remove("hidden");
+                document.getElementById("display-workdays").textContent = "0 Arbeitstage";
+            }
+        }
+
+        // UI-Elemente im Settings-Drawer befüllen
+        function renderWeekdayChips() {
+            const container = document.getElementById("weekday-chips");
+            container.innerHTML = "";
+            WEEKDAYS_SHORT.forEach(({ day, label }) => {
+                const active = settings.workWeekdays.includes(day);
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.textContent = label;
+                btn.className = active
+                    ? "px-3 py-1.5 rounded-lg bg-emerald-500 text-white text-xs font-semibold shadow-sm transition-all cursor-pointer"
+                    : "px-3 py-1.5 rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200 text-xs font-semibold transition-all cursor-pointer";
+                btn.addEventListener("click", () => {
+                    if (settings.workWeekdays.includes(day)) {
+                        settings.workWeekdays = settings.workWeekdays.filter(d => d !== day);
+                    } else {
+                        settings.workWeekdays.push(day);
+                    }
+                    saveSettings();
+                    renderWeekdayChips();
+                    updateDisplay(true);
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        function renderHolidaysList() {
+            const container = document.getElementById("holidays-list");
+            const countEl = document.getElementById("holidays-total-count");
+            container.innerHTML = "";
+            const sorted = [...settings.holidays].sort();
+            countEl.textContent = sorted.length;
+
+            if (sorted.length === 0) {
+                container.innerHTML = '<span class="text-[11px] text-slate-400 italic">Keine eigenen Einträge vorhanden.</span>';
+                return;
+            }
+
+            sorted.forEach(dateStr => {
+                const chip = document.createElement("span");
+                chip.className = "inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 text-slate-700 text-[11px] font-medium tabular-nums";
+                chip.textContent = formatDisplayDate(dateStr);
+
+                const delBtn = document.createElement("button");
+                delBtn.type = "button";
+                delBtn.textContent = "×";
+                delBtn.setAttribute("aria-label", `${formatDisplayDate(dateStr)} entfernen`);
+                delBtn.className = "text-slate-400 hover:text-rose-500 font-bold cursor-pointer ml-0.5 leading-none";
+                delBtn.addEventListener("click", () => {
+                    settings.holidays = settings.holidays.filter(d => d !== dateStr);
+                    saveSettings();
+                    renderHolidaysList();
+                    updateDisplay(true);
+                });
+
+                chip.appendChild(delBtn);
+                container.appendChild(chip);
+            });
+        }
+
+        function renderPublicHolidaysList() {
+            const container = document.getElementById("public-holidays-list");
+            container.innerHTML = "";
+            const enabledSet = new Set(settings.enabledPublicHolidays);
+
+            const startStr = toDateString(getStartDateObject(new Date()));
+            const targetStr = settings.targetDate || "2027-09-01";
+
+            // Nur gesetzliche Feiertage anzeigen, die im Zeitraum [Startdatum, Zieldatum) liegen
+            const relevantHolidays = PUBLIC_HOLIDAYS.filter(h => h.date >= startStr && h.date < targetStr);
+
+            if (relevantHolidays.length === 0) {
+                container.innerHTML = '<span class="text-[11px] text-slate-400 italic">Keine gesetzlichen Feiertage im gewählten Zeitraum.</span>';
+                return;
+            }
+
+            relevantHolidays.forEach(holiday => {
+                const label = document.createElement("label");
+                label.className = "flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-white/80 border border-slate-100 text-[11px] cursor-pointer hover:bg-slate-50";
+
+                const leftWrap = document.createElement("span");
+                leftWrap.className = "flex items-center gap-1.5 text-slate-700 truncate";
+
+                const checkbox = document.createElement("input");
+                checkbox.type = "checkbox";
+                checkbox.checked = enabledSet.has(holiday.date);
+                checkbox.className = "accent-emerald-500 rounded cursor-pointer shrink-0";
+                checkbox.addEventListener("change", () => {
+                    const currentSet = new Set(settings.enabledPublicHolidays);
+                    if (checkbox.checked) {
+                        currentSet.add(holiday.date);
+                    } else {
+                        currentSet.delete(holiday.date);
+                    }
+                    settings.enabledPublicHolidays = [...currentSet].sort();
+                    saveSettings();
+                    updateDisplay(true);
+                });
+
+                const nameSpan = document.createElement("span");
+                nameSpan.className = "truncate";
+                nameSpan.textContent = holiday.name;
+
+                leftWrap.appendChild(checkbox);
+                leftWrap.appendChild(nameSpan);
+
+                const dateSpan = document.createElement("span");
+                dateSpan.className = "text-slate-400 tabular-nums shrink-0";
+                dateSpan.textContent = formatDisplayDate(holiday.date);
+
+                label.appendChild(leftWrap);
+                label.appendChild(dateSpan);
+                container.appendChild(label);
+            });
+        }
+
+        function renderSchoolHolidaysPreview(containerId, stateKey) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = "";
+            const ranges = settings[stateKey] || [];
+
+            const startStr = toDateString(getStartDateObject(new Date()));
+            const targetStr = settings.targetDate || "2027-09-01";
+
+            // Nur Ferienzeiträume anzeigen, die den Zeitraum [Startdatum, Zieldatum) berühren
+            const relevantItems = ranges
+                .map((item, idx) => ({ item, idx }))
+                .filter(({ item }) => item.end >= startStr && item.start < targetStr);
+
+            if (relevantItems.length === 0) {
+                container.innerHTML = '<span class="text-[11px] text-slate-400 italic">Keine Schulferien im gewählten Zeitraum.</span>';
+                return;
+            }
+
+            relevantItems.forEach(({ item, idx }) => {
+                const row = document.createElement("div");
+                row.className = "flex flex-col gap-1 px-2 py-1.5 rounded-lg bg-white/80 border border-slate-100";
+
+                const title = document.createElement("span");
+                title.className = "font-medium text-slate-700";
+                title.textContent = item.name;
+
+                const inputsWrap = document.createElement("div");
+                inputsWrap.className = "flex items-center gap-1.5";
+
+                const startInput = document.createElement("input");
+                startInput.type = "date";
+                startInput.value = item.start;
+                startInput.className = "flex-1 min-w-0 px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-[11px] tabular-nums focus:outline-none focus:ring-1 focus:ring-emerald-400";
+
+                const sep = document.createElement("span");
+                sep.className = "text-slate-400";
+                sep.textContent = "–";
+
+                const endInput = document.createElement("input");
+                endInput.type = "date";
+                endInput.value = item.end;
+                endInput.className = "flex-1 min-w-0 px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-[11px] tabular-nums focus:outline-none focus:ring-1 focus:ring-emerald-400";
+
+                const updateRange = () => {
+                    if (/^\d{4}-\d{2}-\d{2}$/.test(startInput.value) && /^\d{4}-\d{2}-\d{2}$/.test(endInput.value)) {
+                        settings[stateKey][idx].start = startInput.value;
+                        settings[stateKey][idx].end = endInput.value;
+                        saveSettings();
+                        updateDisplay(true);
+                    }
+                };
+                startInput.addEventListener("change", updateRange);
+                endInput.addEventListener("change", updateRange);
+
+                inputsWrap.appendChild(startInput);
+                inputsWrap.appendChild(sep);
+                inputsWrap.appendChild(endInput);
+
+                row.appendChild(title);
+                row.appendChild(inputsWrap);
+                container.appendChild(row);
+            });
+        }
+
+        function syncInputsFromSettings() {
+            const toggleCustomStart = document.getElementById("toggle-custom-start");
+            const customStartWrap = document.getElementById("custom-start-wrap");
+            const startDateAutoHint = document.getElementById("start-date-auto-hint");
+            const inputStartDate = document.getElementById("input-start-date");
+
+            toggleCustomStart.checked = settings.useCustomStartDate;
+            inputStartDate.value = settings.customStartDate || toDateString(new Date());
+            if (settings.useCustomStartDate) {
+                customStartWrap.classList.remove("hidden");
+                startDateAutoHint.classList.add("hidden");
+            } else {
+                customStartWrap.classList.add("hidden");
+                startDateAutoHint.classList.remove("hidden");
+            }
+
+            document.getElementById("input-target-date").value = settings.targetDate;
+            document.getElementById("input-target-time").value = settings.targetTime;
+            document.getElementById("input-target-title").value = settings.targetTitle;
+
+            document.getElementById("toggle-show-time").checked = settings.showTime;
+            document.getElementById("toggle-show-countdown").checked = settings.showCountdown;
+            document.getElementById("toggle-show-workdays").checked = settings.showWorkdays;
+            document.getElementById("toggle-show-seconds").checked = settings.showSeconds;
+            document.getElementById("toggle-show-weekday").checked = settings.showWeekday;
+
+            document.getElementById("toggle-public-holidays").checked = settings.deductPublicHolidays;
+            document.getElementById("toggle-ferien-sh").checked = settings.deductFerienSH;
+            document.getElementById("toggle-ferien-nrw").checked = settings.deductFerienNRW;
+            document.getElementById("toggle-custom-vacation").checked = settings.deductCustomVacation;
+
+            document.getElementById("input-label-time").value = settings.labelTime;
+            document.getElementById("input-label-countdown").value = settings.labelCountdown;
+            document.getElementById("input-label-workdays").value = settings.labelWorkdays;
+
+            document.getElementById("color-bg").value = settings.bgColor;
+            document.getElementById("color-text").value = settings.textColor;
+            document.getElementById("color-accent").value = settings.accentColor;
+
+            document.getElementById("input-font-scale").value = settings.fontScale;
+            document.getElementById("font-scale-value").textContent = `${Math.round(settings.fontScale * 100)}%`;
+
+            renderWeekdayChips();
+            renderPublicHolidaysList();
+            renderSchoolHolidaysPreview("ferien-sh-list", "schoolHolidaysSH");
+            renderSchoolHolidaysPreview("ferien-nrw-list", "schoolHolidaysNRW");
+            renderHolidaysList();
+            applyAppearance();
+            updateDisplay(true);
+        }
+
+        // Drawer öffnen / schließen
+        function openDrawer() {
+            document.getElementById("settings-drawer").classList.remove("translate-x-full");
+            const backdrop = document.getElementById("drawer-backdrop");
+            backdrop.classList.remove("opacity-0", "pointer-events-none");
+        }
+
+        function closeDrawer() {
+            document.getElementById("settings-drawer").classList.add("translate-x-full");
+            const backdrop = document.getElementById("drawer-backdrop");
+            backdrop.classList.add("opacity-0", "pointer-events-none");
+        }
+
+        function bindEvents() {
+            document.getElementById("open-settings-btn").addEventListener("click", openDrawer);
+            document.getElementById("close-settings-btn").addEventListener("click", closeDrawer);
+            document.getElementById("done-settings-btn").addEventListener("click", closeDrawer);
+            document.getElementById("drawer-backdrop").addEventListener("click", closeDrawer);
+
+            // 1. Anfangsdatum, Ziel-Datum & Titel
+            document.getElementById("toggle-custom-start").addEventListener("change", e => {
+                settings.useCustomStartDate = e.target.checked;
+                if (settings.useCustomStartDate && !settings.customStartDate) {
+                    settings.customStartDate = toDateString(new Date());
+                }
+                saveSettings();
+                syncInputsFromSettings();
+            });
+
+            const handleStartDateChange = e => {
+                if (e.target.value && /^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
+                    settings.customStartDate = e.target.value;
+                    saveSettings();
+                    renderPublicHolidaysList();
+                    renderSchoolHolidaysPreview("ferien-sh-list", "schoolHolidaysSH");
+                    renderSchoolHolidaysPreview("ferien-nrw-list", "schoolHolidaysNRW");
+                    updateDisplay(true);
+                }
+            };
+            document.getElementById("input-start-date").addEventListener("input", handleStartDateChange);
+            document.getElementById("input-start-date").addEventListener("change", handleStartDateChange);
+
+            const handleTargetDateChange = e => {
+                if (e.target.value && /^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
+                    settings.targetDate = e.target.value;
+                    saveSettings();
+                    renderPublicHolidaysList();
+                    renderSchoolHolidaysPreview("ferien-sh-list", "schoolHolidaysSH");
+                    renderSchoolHolidaysPreview("ferien-nrw-list", "schoolHolidaysNRW");
+                    updateDisplay(true);
+                }
+            };
+            document.getElementById("input-target-date").addEventListener("input", handleTargetDateChange);
+            document.getElementById("input-target-date").addEventListener("change", handleTargetDateChange);
+            document.getElementById("input-target-time").addEventListener("input", e => {
+                settings.targetTime = e.target.value || "00:00";
+                saveSettings();
+                updateDisplay(true);
+            });
+            document.getElementById("input-target-title").addEventListener("input", e => {
+                settings.targetTitle = e.target.value;
+                saveSettings();
+                updateDisplay();
+            });
+
+            // 2. Sichtbarkeit & Beschriftungen
+            const bindToggle = (id, key) => {
+                document.getElementById(id).addEventListener("change", e => {
+                    settings[key] = e.target.checked;
+                    saveSettings();
+                    updateDisplay(true);
+                });
+            };
+            bindToggle("toggle-show-time", "showTime");
+            bindToggle("toggle-show-countdown", "showCountdown");
+            bindToggle("toggle-show-workdays", "showWorkdays");
+            bindToggle("toggle-show-seconds", "showSeconds");
+            bindToggle("toggle-show-weekday", "showWeekday");
+            bindToggle("toggle-public-holidays", "deductPublicHolidays");
+            bindToggle("toggle-ferien-sh", "deductFerienSH");
+            bindToggle("toggle-ferien-nrw", "deductFerienNRW");
+            bindToggle("toggle-custom-vacation", "deductCustomVacation");
+
+            const bindText = (id, key) => {
+                document.getElementById(id).addEventListener("input", e => {
+                    settings[key] = e.target.value;
+                    saveSettings();
+                    updateDisplay();
+                });
+            };
+            bindText("input-label-time", "labelTime");
+            bindText("input-label-countdown", "labelCountdown");
+            bindText("input-label-workdays", "labelWorkdays");
+
+            // 3. Feiertage / Urlaub hinzufügen
+            document.getElementById("add-holiday-btn").addEventListener("click", () => {
+                const fromVal = document.getElementById("add-holiday-from").value;
+                const toVal = document.getElementById("add-holiday-to").value || fromVal;
+                if (!fromVal) {
+                    showToast("Bitte mindestens ein Startdatum wählen.");
+                    return;
+                }
+
+                const start = new Date(fromVal + "T00:00:00");
+                const end = new Date(toVal + "T00:00:00");
+                if (end < start) {
+                    showToast("Das Enddatum liegt vor dem Startdatum.");
+                    return;
+                }
+
+                let added = 0;
+                const set = new Set(settings.holidays);
+                const cursor = new Date(start);
+                while (cursor <= end) {
+                    const ds = toDateString(cursor);
+                    if (!set.has(ds)) {
+                        set.add(ds);
+                        added++;
+                    }
+                    cursor.setDate(cursor.getDate() + 1);
+                }
+
+                settings.holidays = [...set].sort();
+                saveSettings();
+                renderHolidaysList();
+                updateDisplay(true);
+                document.getElementById("add-holiday-from").value = "";
+                document.getElementById("add-holiday-to").value = "";
+                showToast(added === 1 ? "1 Tag hinzugefügt." : `${added} Tage hinzugefügt.`);
+            });
+
+            // 4. Design Presets
+            document.querySelectorAll(".preset-btn").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    const key = btn.dataset.preset;
+                    const p = PRESETS[key];
+                    if (!p) return;
+                    settings.preset = key;
+                    settings.useCustomBg = false;
+                    settings.bgColor = p.bgColor;
+                    settings.textColor = p.textColor;
+                    settings.accentColor = p.accentColor;
+                    saveSettings();
+                    syncInputsFromSettings();
+                });
+            });
+
+            // Individuelle Farbwahl
+            document.getElementById("color-bg").addEventListener("input", e => {
+                settings.useCustomBg = true;
+                settings.bgColor = e.target.value;
+                saveSettings();
+                applyAppearance();
+            });
+            document.getElementById("color-text").addEventListener("input", e => {
+                settings.textColor = e.target.value;
+                saveSettings();
+                applyAppearance();
+            });
+            document.getElementById("color-accent").addEventListener("input", e => {
+                settings.accentColor = e.target.value;
+                saveSettings();
+                applyAppearance();
+            });
+
+            // Schriftgröße
+            document.getElementById("input-font-scale").addEventListener("input", e => {
+                settings.fontScale = parseFloat(e.target.value);
+                document.getElementById("font-scale-value").textContent = `${Math.round(settings.fontScale * 100)}%`;
+                saveSettings();
+                applyAppearance();
+            });
+
+            // Layout umschalten
+            document.querySelectorAll(".layout-btn").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    settings.layout = btn.dataset.layout;
+                    saveSettings();
+                    applyAppearance();
+                });
+            });
+
+            // Zurücksetzen (mit Zweifach-Klick-Schutz ohne confirm())
+            const resetBtn = document.getElementById("reset-btn");
+            resetBtn.addEventListener("click", () => {
+                if (resetBtn.dataset.confirming !== "true") {
+                    resetBtn.dataset.confirming = "true";
+                    resetBtn.textContent = "Wirklich zurücksetzen?";
+                    resetBtn.classList.add("bg-rose-600", "text-white", "border-rose-600");
+                    resetBtn.classList.remove("bg-white", "text-rose-600");
+                    clearTimeout(resetConfirmTimer);
+                    resetConfirmTimer = setTimeout(() => {
+                        resetBtn.dataset.confirming = "false";
+                        resetBtn.textContent = "Zurücksetzen";
+                        resetBtn.classList.remove("bg-rose-600", "text-white", "border-rose-600");
+                        resetBtn.classList.add("bg-white", "text-rose-600");
+                    }, 3000);
+                    return;
+                }
+
+                clearTimeout(resetConfirmTimer);
+                resetBtn.dataset.confirming = "false";
+                resetBtn.textContent = "Zurücksetzen";
+                resetBtn.classList.remove("bg-rose-600", "text-white", "border-rose-600");
+                resetBtn.classList.add("bg-white", "text-rose-600");
+
+                settings = structuredClone(DEFAULT_SETTINGS);
+                saveSettings();
+                syncInputsFromSettings();
+                showToast("Alle Einstellungen zurückgesetzt.");
+            });
+        }
+
+        // Initialisierung
+        syncInputsFromSettings();
+        bindEvents();
+        setInterval(updateDisplay, 1000);
+    </script>
+</body>
+</html>
